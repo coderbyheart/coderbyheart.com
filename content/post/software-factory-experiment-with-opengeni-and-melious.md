@@ -2,8 +2,9 @@
 title: A small software factory with Opengeni and Melious on GitHub Actions
 subtitle: Experiment in augmented coding pipelines
 abstract: >-
-  Four review agents check every pull request,
-  and a fifth agent fixes what they find, one commit per finding. After three attempts the loop stops, and I judge the result.
+  Four review agents check every pull request, and a separate improvement agent
+  fixes what they find, one commit per finding. After three attempts the loop
+  stops, and I judge the result.
 date: 2026-12-18T17:00:00+01:00
 tags:
   - softwarecraft
@@ -11,11 +12,16 @@ tags:
 ---
 
 > **tl;dr** Four review agents check every pull request for the Codefreeze
-> registration, and a fifth agent fixes what they find, one commit per finding.
+> registration, and a separate improvement agent fixes what they find, one
+> commit per finding. After three attempts the loop stops, and I judge the
+> result.
 
 In October I wrote that
 [LLMs should write the code and humans should judge the result](/let-llms-write-the-code).
-Human source code review has become the bottleneck. Now I had some time to build an experimental pipeline. My goal was to build something that was easily extendable using small checks in a way that allows agent tasks to be managed centrally for a GitHub organization but allows a repo in the organization to opt-in to which checks it wants.
+Human source code review has become the bottleneck. Now I finally had time to
+build an experimental pipeline. I wanted something that is easy to extend with
+small checks. The checks are managed centrally for the GitHub organization, and
+each repository opts in to the checks it wants.
 
 It is deliberately small:
 
@@ -33,8 +39,8 @@ holds the workflows that use them.
 
 ## Four checks, not one verdict
 
-Every pull request gets four review agents: `clarity`, `documentation`,
-`security` and `test-coverage`. Each one is its own job in a matrix in
+Every pull request gets four review agents: [`clarity`](https://github.com/codefreezefi/opengeni-agents/blob/f01059ff7d32a280ecf291e8a4b18fe147237f89/.opengeni/agents/pr-review-clarity.md), [`documentation`](https://github.com/codefreezefi/opengeni-agents/blob/f01059ff7d32a280ecf291e8a4b18fe147237f89/.opengeni/agents/pr-review-documentation.md),
+[`security`](https://github.com/codefreezefi/opengeni-agents/blob/f01059ff7d32a280ecf291e8a4b18fe147237f89/.opengeni/agents/pr-review-security.md) and [`test-coverage`](https://github.com/codefreezefi/opengeni-agents/blob/f01059ff7d32a280ecf291e8a4b18fe147237f89/.opengeni/agents/pr-review-test-coverage.md). Each one is its own job in a matrix in
 [`pr-review.yaml`](https://github.com/codefreezefi/registration/blob/saga/.github/workflows/pr-review.yaml),
 so each one is its own GitHub check. A pull request does not fail as one
 anonymous blob. It fails on the check that has something to say and stays
@@ -56,9 +62,8 @@ instructions per agent in
 [`.opengeni/agents`](https://github.com/codefreezefi/opengeni-agents/tree/saga/.opengeni/agents),
 deployed with the
 [`opengeni` CLI](https://docs.opengeni.ai/integrate/agents-as-code). The four
-reviewers run
-[DeepSeek V4 Flash](https://melious.ai/docs/reference/models) on Melious. They
-have no tools and no sandbox. The runner,
+reviewers run DeepSeek V4 Flash on Melious. They have no tools and no sandbox.
+The runner,
 [`src/pr-review.ts`](https://github.com/codefreezefi/opengeni-agents/blob/saga/src/pr-review.ts),
 puts everything a reviewer needs into one prompt: the PR description and the
 diff, plus the current README for `documentation`, the `npm outdated` report
@@ -91,14 +96,14 @@ be parsed.
 
 When at least one check fails,
 [`pr-improvement.yaml`](https://github.com/codefreezefi/registration/blob/saga/.github/workflows/pr-improvement.yaml)
-starts the fifth agent, `pr-review-improvement`. It runs
-[GLM 5.3](https://melious.ai/docs/reference/models) on Melious with a high
-reasoning effort.
+starts the improvement agent, `pr-review-improvement`. It runs GLM 5.3 on
+Melious with a high reasoning effort.
 
 The runner,
 [`src/pr-improve.ts`](https://github.com/codefreezefi/opengeni-agents/blob/saga/src/pr-improve.ts),
-sends it the PR title and description, the diff, the findings, and the full
-contents of the changed files and of every file a finding names. The agent
+sends it the PR title and description, the diff, the findings, the review
+comments that people write on the diff, and the full contents of the changed
+files and of every file a finding or comment names. The agent
 returns one entry per finding, each with complete replacement files, and the
 runner turns every entry into its own commit:
 
@@ -118,17 +123,16 @@ One commit per finding is the same rule I apply to humans:
 [do not change two different things at once](/do-not-change-two-different-things-in-one-pull-request).
 A bad fix can be reverted on its own, and the history explains itself.
 
-The fixer
-reads the `check` matrix from the repository's own `pr-review.yaml`, fetches the
-published instructions of exactly those review agents from Opengeni, and adds
-them to the prompt so the fixer works against the same rules
-it will be judged by.
+The runner also reads the `check` matrix from the repository's own
+`pr-review.yaml`, fetches the published instructions of those review agents
+from Opengeni, and adds them to the prompt. The fixer works against the same
+rules it will be judged by.
 
 ## Example pull request
 
 [Pull request #23](https://github.com/codefreezefi/registration/pull/23) adds
 the registration details to the confirmation email. My
-[feature commit](https://github.com/codefreezefi/registration/commit/394d5e37608a35d4d00e7ac1f83a6722590ea8bd)
+[feature commit](https://github.com/codefreezefi/registration/pull/23/commits/394d5e37608a35d4d00e7ac1f83a6722590ea8bd)
 changed 6 files with 128 added lines. Then the factory took over:
 
 1. _Attempt 1_: 5 findings, 5 commits. One from `documentation` (describe the
@@ -139,13 +143,20 @@ changed 6 files with 128 added lines. Then the factory took over:
    All three were about the new validation branches in the request handler.
 1. _Attempt 3_, two minutes after that: 2 commits. One more test, and a
    `clarity` finding in `register.spec.ts`, a file the improvement agent had
-   [written itself](https://github.com/codefreezefi/registration/commit/7b18d736e0710910c153252380c196009c881ef5)
+   [written itself](https://github.com/codefreezefi/registration/pull/23/commits/7b18d736e0710910c153252380c196009c881ef5)
    in attempt 1.
 
 Ten commits by `codefreeze-geni[bot]` in about six minutes, adding 121 lines,
 most of them tests. I like the last one best: the reviewers don't care who
 wrote the code, so they reviewed the fixer just as strictly as they reviewed
 me.
+
+Then it was my turn. I wanted the spec to stop mocking the whole
+`getEmailByToken` module, so I left one comment on the diff: extract a command
+handler that takes its dependencies, and mock those with `mock.fn()`. After
+`@codefreeze-geni Address the PR comments.`,
+[attempt 4](https://github.com/codefreezefi/registration/pull/23/commits/c5b87cff4847629097b1fde666fca91fcc4daef1)
+had done exactly that, in one commit.
 
 ## Three attempts, then a human
 
@@ -165,32 +176,34 @@ Every command is one more attempt, and it skips the limit. Only owners, members
 and collaborators can use it, and only on pull requests from the repository
 itself, not from forks.
 
-## A bot with its own name
-
-The commits come from a GitHub App, not from a personal access token and not
-from me. Each job creates its own short-lived installation token with
-[`actions/create-github-app-token`](https://github.com/actions/create-github-app-token),
-scoped to the repository, and uses it in the same job. The App also has its
-own bot user, so the commits show `codefreeze-geni[bot]` as author and
-committer.
-
 ## One package, many repositories
 
 The agents and both runners ship as one package,
 [`@codefreezefi/opengeni-agents`](https://github.com/orgs/codefreezefi/packages/npm/package/opengeni-agents),
 on GitHub Packages. A repository opts in by listing the checks it wants in its
 `pr-review.yaml` matrix. `registration` uses all four. A repository that only
-wants `security` lists only `security`, and since 0.5.3 the fixer only applies
+wants `security` lists only `security`, the fixer only applies
 the rules of the checks that are enabled.
+
+Adding a check is cheap. A new release, [0.6.0](https://github.com/codefreezefi/opengeni-agents/pkgs/npm/opengeni-agents/1799172510), adds a fifth one,
+`domain-rules`, which fails [when a change breaks a rule](https://github.com/codefreezefi/opengeni-agents/blob/f01059ff7d32a280ecf291e8a4b18fe147237f89/.opengeni/agents/pr-review-domain-rules.md) in the repository's
+rules document (`docs/rules.md` by default) without updating it. It took one
+YAML file, one Markdown file and 32 lines in the runner.
 
 What a repository does have to copy is the glue: three workflows and two small
 composite actions. I'm fine with that. The glue is boring, and the parts that
 change (the instructions, the output format, the commit-per-finding rule and the
-three-attempt limit) stay in one place.
+three-attempt limit) stay in one place. One catch: the improvement workflow
+runs the runner version that the action file on the pull request branch pins,
+so a long-lived pull request has to be updated from `saga` to get a new one.
 
 ## Conclusion
 
-This was an experiment to try out how a bunch of small agentic tasks can be turned into a pipeline and this has not been tested extensively. But the result looks promising and the underlying tools (OpenGeni for the runtime environments, Melious for running the inference, and GitHub actions for the orchestration) don't get in the way and get the job done.
+This was an experiment to try out how a bunch of small agentic tasks can be
+turned into a pipeline. It has not been tested extensively. But the result
+looks promising, and the underlying tools (Opengeni for the runtime
+environments, Melious for running the inference, and GitHub Actions for the
+orchestration) don't get in the way and get the job done.
 
 None of this is a platform. It is four reviewers, one fixer, a limit of three,
 and a bot with its own name, all in plain files you can read and link to. The
@@ -198,4 +211,4 @@ agents argue with each other so that I don't have to read every line. What I
 still do is the part that matters: decide whether the result is fit for the
 task.
 
-Let the agents argue. Let a human judge.
+However it also shows a path on how to implement a flexible pipeline for standardized tasks to get a fix or small new features 95% ready ... whether they are authored by a bot or a human.
