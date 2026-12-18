@@ -29,6 +29,7 @@
     "prepare": "husky && cp ./node_modules/the-new-css-reset/css/reset.css public",
     "postinstall": "check-node-version --package",
     "lint": "oxlint",
+    "format": "oxfmt --write",
     "build": "vike build",
     "test:e2e": "playwright test"
   },
