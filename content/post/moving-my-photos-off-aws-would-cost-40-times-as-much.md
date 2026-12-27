@@ -175,3 +175,8 @@ more complex than it is today.
 
 My scaler has to do its work once per photo and size. On AWS, I pay for exactly
 that. At the European providers I looked at, I would pay for the waiting.
+
+## References
+
+- [Migrating the photos project off AWS: UpCloud vs Orkestr vs OVHcloud](https://gist.github.com/coderbyheart/7acbbbaa169536c4226f0a6086953e01)
+  — the original research behind this post
