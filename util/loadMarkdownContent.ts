@@ -6,6 +6,7 @@ import html from "rehype-stringify"
 import { remark } from "remark"
 import extract from "remark-extract-frontmatter"
 import frontmatter from "remark-frontmatter"
+import remarkGfm from "remark-gfm"
 import remark2rehype from "remark-rehype"
 import yaml from "yaml"
 import { replaceImagesInMarkdown } from "./replaceImagesInMarkdown.ts"
@@ -53,6 +54,7 @@ export const loadMarkdownContentFromFile = async (file: string): Promise<Markdow
   const md = await remark()
     .use(frontmatter, ["yaml"])
     .use(extract, { yaml: yaml.parse })
+    .use(remarkGfm)
     .use(remark2rehype, { allowDangerousHtml: true })
     .use(rehypePrism, { ignoreMissing: true })
     .use(format, {})

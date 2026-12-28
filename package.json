@@ -63,6 +63,7 @@
     "remark": "15.0.1",
     "remark-extract-frontmatter": "3.2.0",
     "remark-frontmatter": "5.0.0",
+    "remark-gfm": "4.0.1",
     "remark-rehype": "11.1.2",
     "unist-util-visit": "5.2.0",
     "vike": "0.5.1",

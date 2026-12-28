@@ -218,3 +218,31 @@
 .content ol li {
   list-style-type: decimal;
 }
+
+.content table {
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+}
+
+.content th,
+.content td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.content th {
+  font-weight: 600;
+  border-bottom-color: var(--highlight-color);
+}
+
+@media (max-width: 699px) {
+  .content table {
+    display: block;
+    overflow-x: auto;
+  }
+}

@@ -12,7 +12,8 @@ main.main article.content > h3,
 main.main article.content > h4,
 main.main article.content > h5,
 main.main article.content > h6,
-main.main article.content > blockquote {
+main.main article.content > blockquote,
+main.main article.content > table {
   padding-left: 1rem;
   padding-right: 1rem;
 }
@@ -43,7 +44,8 @@ main.main article.content > hr {
   main.main article.content > h6,
   main.main article.content > ul,
   main.main article.content > ol,
-  main.main article.content > blockquote {
+  main.main article.content > blockquote,
+  main.main article.content > table {
     max-width: var(--max-width);
     margin-left: auto;
     margin-right: auto;
